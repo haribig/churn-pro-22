@@ -14,17 +14,6 @@ env/
 churnmaster.db
 users.db
 
-# Machine Learning Models and Scalers
-*.pkl
-models/
-model_bundle.pkl
-churn_model.pkl
-feature_names.pkl
-scaler.pkl
-
-# Datasets and CSV files
-*.csv
-
 # User uploaded files or prediction history
 predictions_history/
 
