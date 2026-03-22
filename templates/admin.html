@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Admin Panel — ChurnMaster Pro</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+<style>
+.admin-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:20px; }
+.admin-section { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:22px; }
+.admin-section h3 { font-size:14px; font-weight:700; margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+.user-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); }
+.user-row:last-child { border-bottom:none; }
+.user-info { display:flex; align-items:center; gap:10px; }
+.user-avatar { width:32px; height:32px; border-radius:50%; background:var(--card2); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:var(--cyan); }
+.user-name { font-size:13px; font-weight:600; }
+.user-meta { font-size:11px; color:var(--muted); }
+.role-badge { font-size:10px; padding:2px 8px; border-radius:4px; font-family:var(--font-mono); }
+.role-admin  { background:rgba(239,68,68,.12);  color:#fca5a5; border:1px solid rgba(239,68,68,.3); }
+.role-analyst{ background:rgba(0,212,255,.08);  color:var(--cyan); border:1px solid rgba(0,212,255,.2); }
+.setting-row { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--border); }
+.setting-row:last-child { border-bottom:none; }
+.setting-label { font-size:12px; font-weight:600; }
+.setting-val   { font-family:var(--font-mono); font-size:11px; color:var(--cyan); }
+.stat-big { font-family:var(--font-head); font-size:32px; font-weight:800; color:var(--text); }
+.stat-label { font-size:11px; color:var(--muted); margin-top:2px; }
+.stat-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+.stat-card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; text-align:center; }
+@media(max-width:900px){ .admin-grid{grid-template-columns:1fr;} .stat-grid{grid-template-columns:repeat(2,1fr);} }
+</style>
+</head>
+<body>
+<div class="app-layout">
+
+<aside class="sidebar">
+  <div class="sb-logo">
+    <div class="sb-logo-mark">
+      <div class="sb-logo-icon">🎯</div>
+      <div>
+        <div class="sb-logo-name">Churn<span>Master</span></div>
+        <div class="sb-logo-sub">Analytics Platform</div>
+      </div>
+    </div>
+  </div>
+  <div class="sb-user">
+    <div class="sb-avatar">{{ username[0].upper() }}</div>
+    <div>
+      <div class="sb-user-name">{{ username }}</div>
+      <div class="sb-user-role" style="color:#fca5a5">admin</div>
+    </div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-section-label">Analytics</div>
+    <a class="sb-nav-item" href="{{ url_for('main.dashboard') }}"><span class="sb-nav-icon">📊</span>Dashboard</a>
+    <a class="sb-nav-item" href="{{ url_for('main.history') }}"><span class="sb-nav-icon">🕓</span>History</a>
+    <div class="sb-section-label">Predictions</div>
+    <a class="sb-nav-item" href="{{ url_for('main.predict') }}"><span class="sb-nav-icon">🔮</span>Single Predict</a>
+    <a class="sb-nav-item" href="{{ url_for('main.bulk') }}"><span class="sb-nav-icon">📂</span>Bulk Predict</a>
+    <div class="sb-section-label">Admin Only</div>
+    <a class="sb-nav-item active" href="{{ url_for('main.admin_panel') }}"><span class="sb-nav-icon">🛡️</span>Admin Panel</a>
+    <a class="sb-nav-item" href="{{ url_for('main.train_page') }}"><span class="sb-nav-icon">🧠</span>Train Model</a>
+  </nav>
+  <div class="sb-footer">
+    <a href="{{ url_for('main.logout') }}" class="btn btn-danger btn-sm" style="width:100%;justify-content:center;">🚪 Sign Out</a>
+  </div>
+</aside>
+
+<div class="main-content">
+  <header class="topbar">
+    <div class="topbar-title">🛡️ Admin Panel</div>
+    <div class="topbar-right">
+      <span class="badge badge-red" style="font-size:11px">Admin Access</span>
+    </div>
+  </header>
+
+  <div class="page-body">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="info-callout {% if cat == 'error' %}danger-callout{% endif %}" style="margin-bottom:14px">
+          <div>{{ msg }}</div>
+        </div>
+      {% endfor %}
+    {% endwith %}
+
+    <!-- ── Stats ── -->
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-big">{{ stats.total }}</div>
+        <div class="stat-label">Total Predictions</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-big" style="color:var(--red)">{{ stats.high_risk }}</div>
+        <div class="stat-label">High Risk</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-big">{{ users|length }}</div>
+        <div class="stat-label">Total Users</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-big" style="color:var(--cyan)">{{ stats.churn_rate|round(1) }}%</div>
+        <div class="stat-label">Churn Rate</div>
+      </div>
+    </div>
+
+    <div class="admin-grid">
+
+      <!-- ── User Management ── -->
+      <div class="admin-section">
+        <h3>👥 User Management</h3>
+        {% for u in users %}
+        <div class="user-row">
+          <div class="user-info">
+            <div class="user-avatar">{{ u.username[0].upper() }}</div>
+            <div>
+              <div class="user-name">{{ u.username }}</div>
+              <div class="user-meta">Created {{ u.created[:10] }}</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="role-badge role-{{ u.role }}">{{ u.role }}</span>
+            {% if u.username != username %}
+            <form method="POST" action="{{ url_for('main.admin_toggle_role', user_id=u.id) }}" style="margin:0">
+              <button type="submit" class="btn btn-ghost btn-sm" style="padding:3px 10px;font-size:10px">
+                {% if u.role == 'admin' %}→ analyst{% else %}→ admin{% endif %}
+              </button>
+            </form>
+            <form method="POST" action="{{ url_for('main.admin_delete_user', user_id=u.id) }}"
+                  onsubmit="return confirm('Delete user {{ u.username }}?')" style="margin:0">
+              <button type="submit" class="btn btn-danger btn-sm" style="padding:3px 10px;font-size:10px">✕</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+          <div style="font-size:12px;font-weight:600;margin-bottom:10px">Create New User</div>
+          <form method="POST" action="{{ url_for('main.admin_create_user') }}" style="display:flex;gap:8px;flex-wrap:wrap">
+            <input name="username" placeholder="Username" required minlength="3"
+                   style="flex:1;min-width:100px;padding:7px 10px;background:var(--card2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px">
+            <input name="password" type="password" placeholder="Password" required minlength="6"
+                   style="flex:1;min-width:100px;padding:7px 10px;background:var(--card2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px">
+            <select name="role" style="padding:7px 10px;background:var(--card2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px">
+              <option value="analyst">analyst</option>
+              <option value="admin">admin</option>
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">+ Create</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ── Email & System Settings ── -->
+      <div class="admin-section">
+        <h3>⚙️ Current Configuration</h3>
+        {% for key, val in settings.items() %}
+        <div class="setting-row">
+          <div class="setting-label">{{ key }}</div>
+          <div class="setting-val">{{ val }}</div>
+        </div>
+        {% endfor %}
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+          <div style="font-size:11px;color:var(--muted);line-height:1.7">
+            Edit these values in your <code style="font-family:var(--font-mono);font-size:10px;color:var(--cyan)">.env</code> file, 
+            then restart the app for changes to take effect.
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Quick Actions ── -->
+      <div class="admin-section">
+        <h3>⚡ Quick Actions</h3>
+        <div style="display:flex;flex-direction:column;gap:10px">
+
+          <form method="POST" action="{{ url_for('main.api_generate_report') }}">
+            <button type="submit" class="btn btn-primary" style="width:100%">
+              📄 Generate & Send Weekly Report Now
+            </button>
+          </form>
+
+          <a href="{{ url_for('main.train_page') }}" class="btn btn-violet" style="width:100%;text-align:center">
+            🧠 Retrain ML Model
+          </a>
+
+          <form method="POST" action="{{ url_for('main.reload_model') }}">
+            <button type="submit" class="btn btn-ghost" style="width:100%">
+              🔄 Hot-Reload Model (no restart)
+            </button>
+          </form>
+
+          <form method="POST" action="{{ url_for('main.clear_history') }}"
+                onsubmit="return confirm('Delete ALL prediction history? This cannot be undone.')">
+            <button type="submit" class="btn btn-danger" style="width:100%">
+              🗑️ Clear Prediction History
+            </button>
+          </form>
+
+        </div>
+      </div>
+
+      <!-- ── Model Info ── -->
+      <div class="admin-section">
+        <h3>🧠 Loaded Model</h3>
+        {% if model_meta.loaded %}
+        {% for key, val in model_meta.items() %}
+          {% if key != 'loaded' %}
+          <div class="setting-row">
+            <div class="setting-label">{{ key|title }}</div>
+            <div class="setting-val">{{ val }}</div>
+          </div>
+          {% endif %}
+        {% endfor %}
+        {% else %}
+        <div style="color:var(--red);font-size:13px">No model loaded. Go to Train Model to train one.</div>
+        {% endif %}
+      </div>
+
+    </div>
+  </div>
+</div>
+</div>
+
+<button class="global-theme-btn" onclick="toggleTheme()" id="globalThemeBtn">
+  <span id="globalThemeIcon">☀️</span>
+  <span id="globalThemeLabel">Light</span>
+</button>
+<script>
+const html = document.documentElement;
+function setTheme(t){ html.setAttribute('data-theme',t); const d=t==='dark'; document.getElementById('globalThemeIcon').textContent=d?'☀️':'🌙'; document.getElementById('globalThemeLabel').textContent=d?'Light':'Dark'; localStorage.setItem('churnmaster-theme',t); }
+function toggleTheme(){ setTheme(html.getAttribute('data-theme')==='dark'?'light':'dark'); }
+setTheme(localStorage.getItem('churnmaster-theme')||'dark');
+</script>
+</body>
+</html>
